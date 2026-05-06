@@ -153,7 +153,6 @@ module tt_um_Floppy_LIGHT (
   wire bound_hit = (bird_y <= 11'sd0) || (bird_bottom >= GROUND_Y);
   wire collision_now = game_started && (bound_hit || pipe0_hit || pipe1_hit || pipe2_hit);
 
-  // Status/debug outputs on bidirectional pins.
   assign uio_out = {cfg_hard, cfg_pause, collision_now, game_over, score};
   assign uio_oe  = 8'hff;
 
@@ -200,7 +199,6 @@ module tt_um_Floppy_LIGHT (
                    ((pix_y < gap2_top) || ((pix_y > gap2_bot) && (pix_y < GROUND_Y)));
 
   wire pipe_pix = pipe0_pix || pipe1_pix || pipe2_pix;
-
   wire ground_pix = (pix_y >= GROUND_Y);
 
   wire score_pix = (pix_y >= 10'd8) && (pix_y < 10'd18) &&
@@ -428,122 +426,6 @@ module tt_um_Floppy_LIGHT (
         end
       end
     end
-  end
-
-endmodule
-
-
-// ============================================================================
-// VGA sync generator
-// ============================================================================
-module hvsync_generator (
-    input  wire       clk,
-    input  wire       reset,
-    output wire       hsync,
-    output wire       vsync,
-    output wire       display_on,
-    output reg  [9:0] hpos,
-    output reg  [9:0] vpos
-);
-
-  localparam H_DISPLAY = 10'd640;
-  localparam H_FRONT   = 10'd16;
-  localparam H_SYNC    = 10'd96;
-  localparam H_TOTAL   = 10'd800;
-
-  localparam V_DISPLAY = 10'd480;
-  localparam V_FRONT   = 10'd10;
-  localparam V_SYNC    = 10'd2;
-  localparam V_TOTAL   = 10'd525;
-
-  always @(posedge clk) begin
-    if (reset) begin
-      hpos <= 10'd0;
-      vpos <= 10'd0;
-    end else begin
-      if (hpos == H_TOTAL - 10'd1) begin
-        hpos <= 10'd0;
-
-        if (vpos == V_TOTAL - 10'd1) begin
-          vpos <= 10'd0;
-        end else begin
-          vpos <= vpos + 10'd1;
-        end
-      end else begin
-        hpos <= hpos + 10'd1;
-      end
-    end
-  end
-
-  assign display_on = (hpos < H_DISPLAY) && (vpos < V_DISPLAY);
-
-  assign hsync = ~((hpos >= H_DISPLAY + H_FRONT) &&
-                   (hpos <  H_DISPLAY + H_FRONT + H_SYNC));
-
-  assign vsync = ~((vpos >= V_DISPLAY + V_FRONT) &&
-                   (vpos <  V_DISPLAY + V_FRONT + V_SYNC));
-
-endmodule
-
-
-// ============================================================================
-// Simple 128x128 bitmap ROM placeholder
-// Output is 1 bit: pixel on/off.
-// Replace the internals with your real logo if needed.
-// ============================================================================
-module bitmap_rom (
-    input  wire [6:0] x,
-    input  wire [6:0] y,
-    output reg        pixel
-);
-
-  always @(*) begin
-    pixel = 1'b0;
-
-    // Border
-    if (x == 7'd0 || x == 7'd127 || y == 7'd0 || y == 7'd127) begin
-      pixel = 1'b1;
-    end
-
-    // Main block
-    else if ((x > 7'd18) && (x < 7'd110) && (y > 7'd42) && (y < 7'd86)) begin
-      pixel = 1'b1;
-    end
-
-    // Diagonal highlight
-    else if (x == y) begin
-      pixel = 1'b1;
-    end
-
-    // Small detail
-    else if ((x > 7'd82) && (x < 7'd92) && (y > 7'd54) && (y < 7'd64)) begin
-      pixel = 1'b1;
-    end
-  end
-
-endmodule
-
-
-// ============================================================================
-// 3-bit index to 6-bit RR GG BB palette
-// ============================================================================
-module palette (
-    input  wire [2:0] color_index,
-    output reg  [5:0] rrggbb
-);
-
-  always @(*) begin
-    case (color_index)
-      3'd0: rrggbb = 6'b000000; // black
-      3'd1: rrggbb = 6'b000011; // blue
-      3'd2: rrggbb = 6'b001100; // green
-      3'd3: rrggbb = 6'b001111; // cyan
-      3'd4: rrggbb = 6'b110000; // red
-      3'd5: rrggbb = 6'b110011; // magenta
-      3'd6: rrggbb = 6'b111100; // yellow
-      3'd7: rrggbb = 6'b111111; // white
-      default: rrggbb = 6'b000000;
-    endcase
   end
 
 endmodule
