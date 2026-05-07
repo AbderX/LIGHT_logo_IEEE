@@ -30,8 +30,8 @@ pinout:
   ui[1]: "restart"
   ui[2]: "pause"
   ui[3]: "hard mode"
-  ui[4]: "animated logo color"
-  ui[5]: "show hitbox"
+  ui[4]: ""
+  ui[5]: ""
   ui[6]: ""
   ui[7]: ""
 
