@@ -33,7 +33,7 @@ pinout:
   ui[4]: "animated logo color"
   ui[5]: "show hitbox"
   ui[6]: "invert logo bitmap"
-  ui[7]: "night background"
+  ui[7]: ""
 
   # Outputs
   uo[0]: "score"
