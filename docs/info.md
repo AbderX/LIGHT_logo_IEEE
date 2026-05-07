@@ -23,7 +23,7 @@ Controls:
 | `ui_in[4]` | Enable color cycling |
 | `ui_in[5]` | Show hitbox |
 | `ui_in[6]` | Invert logo pixels |
-| `ui_in[7]` | Night background mode |
+
 
 To play:
 
