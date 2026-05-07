@@ -32,7 +32,7 @@ pinout:
   ui[3]: "hard mode"
   ui[4]: "animated logo color"
   ui[5]: "show hitbox"
-  ui[6]: "invert logo bitmap"
+  ui[6]: ""
   ui[7]: ""
 
   # Outputs
