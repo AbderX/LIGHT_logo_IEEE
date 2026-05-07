@@ -1,6 +1,9 @@
 /*
- * Tiny Tapeout VGA Flappy LIGHT Logo
- * Based on Uri Shaked's VGA example
+ * Tiny Tapeout VGA Flappy LIGHT Logo - Area Reduced Version
+ *
+ * Area reduction:
+ *   - Removed third pipe engine
+ *   - Kept all useful controls/options
  *
  * Controls:
  *   ui_in[0] = flap / start
@@ -39,6 +42,8 @@ module tt_um_Floppy_LIGHT (
   wire cfg_hitbox  = ui_in[5];
   wire cfg_invert  = ui_in[6];
 
+  wire _unused_ok = &{ena, uio_in, ui_in[7]};
+
   // --------------------------------------------------------------------------
   // VGA signals
   // --------------------------------------------------------------------------
@@ -53,9 +58,6 @@ module tt_um_Floppy_LIGHT (
   reg [1:0] B;
 
   assign uo_out = {hsync, B[0], G[0], R[0], vsync, B[1], G[1], R[1]};
-
-  // Mark unused inputs as intentionally used.
-  wire _unused_ok = &{ena, uio_in, ui_in[7]};
 
   hvsync_generator vga_sync_gen (
       .clk(clk),
@@ -74,13 +76,13 @@ module tt_um_Floppy_LIGHT (
   wire frame_tick = (pix_y == 10'd0) && (prev_y != 10'd0);
 
   // --------------------------------------------------------------------------
-  // Game constants
+  // Constants
   // --------------------------------------------------------------------------
   localparam [9:0]  BIRD_X       = 10'd90;
   localparam [9:0]  BIRD_SIZE    = 10'd64;
   localparam [10:0] PIPE_W       = 11'd48;
   localparam [9:0]  GROUND_Y     = 10'd450;
-  localparam [10:0] PIPE_SPACING = 11'd215;
+  localparam [10:0] PIPE_SPACING = 11'd300;
 
   wire [10:0] pipe_speed = cfg_hard ? 11'd4 : 11'd3;
   wire [9:0]  gap_half   = cfg_hard ? 10'd65 : 10'd82;
@@ -93,15 +95,12 @@ module tt_um_Floppy_LIGHT (
 
   reg [10:0] pipe0_x;
   reg [10:0] pipe1_x;
-  reg [10:0] pipe2_x;
 
   reg [9:0] gap0_c;
   reg [9:0] gap1_c;
-  reg [9:0] gap2_c;
 
   reg scored0;
   reg scored1;
-  reg scored2;
 
   reg [3:0] score;
   reg game_over;
@@ -109,9 +108,6 @@ module tt_um_Floppy_LIGHT (
   reg [2:0] color_index;
   reg [7:0] lfsr;
 
-  // --------------------------------------------------------------------------
-  // Input edge handling
-  // --------------------------------------------------------------------------
   reg flap_d;
   reg restart_d;
   reg flap_req;
@@ -121,7 +117,7 @@ module tt_um_Floppy_LIGHT (
   wire restart_edge = btn_restart && !restart_d;
 
   // --------------------------------------------------------------------------
-  // Width-safe helper wires
+  // Width-safe helpers
   // --------------------------------------------------------------------------
   wire [9:0] bird_y_u    = bird_y[9:0];
   wire [9:0] bird_bottom = bird_y_u + BIRD_SIZE;
@@ -139,19 +135,15 @@ module tt_um_Floppy_LIGHT (
   wire [9:0] gap0_bot = gap0_c + gap_half;
   wire [9:0] gap1_top = gap1_c - gap_half;
   wire [9:0] gap1_bot = gap1_c + gap_half;
-  wire [9:0] gap2_top = gap2_c - gap_half;
-  wire [9:0] gap2_bot = gap2_c + gap_half;
 
   wire pipe0_overlap = (bird_x_11 < pipe0_x + PIPE_W) && (bird_right_11 > pipe0_x);
   wire pipe1_overlap = (bird_x_11 < pipe1_x + PIPE_W) && (bird_right_11 > pipe1_x);
-  wire pipe2_overlap = (bird_x_11 < pipe2_x + PIPE_W) && (bird_right_11 > pipe2_x);
 
   wire pipe0_hit = pipe0_overlap && ((bird_y_u < gap0_top) || (bird_bottom > gap0_bot));
   wire pipe1_hit = pipe1_overlap && ((bird_y_u < gap1_top) || (bird_bottom > gap1_bot));
-  wire pipe2_hit = pipe2_overlap && ((bird_y_u < gap2_top) || (bird_bottom > gap2_bot));
 
   wire bound_hit = (bird_y <= 11'sd0) || (bird_bottom >= GROUND_Y);
-  wire collision_now = game_started && (bound_hit || pipe0_hit || pipe1_hit || pipe2_hit);
+  wire collision_now = game_started && (bound_hit || pipe0_hit || pipe1_hit);
 
   assign uio_out = {cfg_hard, cfg_pause, collision_now, game_over, score};
   assign uio_oe  = 8'hff;
@@ -195,11 +187,7 @@ module tt_um_Floppy_LIGHT (
   wire pipe1_pix = (pix_x_11 >= pipe1_x) && (pix_x_11 < pipe1_x + PIPE_W) &&
                    ((pix_y < gap1_top) || ((pix_y > gap1_bot) && (pix_y < GROUND_Y)));
 
-  wire pipe2_pix = (pix_x_11 >= pipe2_x) && (pix_x_11 < pipe2_x + PIPE_W) &&
-                   ((pix_y < gap2_top) || ((pix_y > gap2_bot) && (pix_y < GROUND_Y)));
-
-  wire pipe_pix = pipe0_pix || pipe1_pix || pipe2_pix;
-
+  wire pipe_pix = pipe0_pix || pipe1_pix;
   wire ground_pix = (pix_y >= GROUND_Y);
 
   wire score_pix = (pix_y >= 10'd8) && (pix_y < 10'd18) &&
@@ -235,7 +223,7 @@ module tt_um_Floppy_LIGHT (
       B <= 2'b00;
 
       if (video_active) begin
-        // Fixed daytime background.
+        // Fixed background.
         R <= 2'b00;
         G <= 2'b01;
         B <= 2'b10;
@@ -301,17 +289,19 @@ module tt_um_Floppy_LIGHT (
       restart_d    <= 1'b0;
       flap_req     <= 1'b0;
       restart_req  <= 1'b0;
+
       bird_y       <= 11'sd208;
       bird_v       <= 7'sd0;
+
       pipe0_x      <= 11'd640;
-      pipe1_x      <= 11'd855;
-      pipe2_x      <= 11'd1070;
+      pipe1_x      <= 11'd940;
+
       gap0_c       <= 10'd220;
       gap1_c       <= 10'd280;
-      gap2_c       <= 10'd180;
+
       scored0      <= 1'b0;
       scored1      <= 1'b0;
-      scored2      <= 1'b0;
+
       score        <= 4'd0;
       game_over    <= 1'b0;
       game_started <= 1'b0;
@@ -333,20 +323,22 @@ module tt_um_Floppy_LIGHT (
       if (restart_req) begin
         bird_y       <= 11'sd208;
         bird_v       <= 7'sd0;
+
         pipe0_x      <= 11'd640;
-        pipe1_x      <= 11'd855;
-        pipe2_x      <= 11'd1070;
+        pipe1_x      <= 11'd940;
+
         gap0_c       <= 10'd220;
         gap1_c       <= 10'd280;
-        gap2_c       <= 10'd180;
+
         scored0      <= 1'b0;
         scored1      <= 1'b0;
-        scored2      <= 1'b0;
+
         score        <= 4'd0;
         game_over    <= 1'b0;
         game_started <= 1'b0;
         color_index  <= 3'd0;
         lfsr         <= 8'h5a;
+
         flap_req     <= 1'b0;
         restart_req  <= 1'b0;
       end else if (frame_tick && !cfg_pause) begin
@@ -378,28 +370,22 @@ module tt_um_Floppy_LIGHT (
               bird_y <= bird_y + bird_v_11;
             end
 
+            // Pipe 0 movement/recycle.
             if (pipe0_x <= pipe_speed) begin
-              pipe0_x <= pipe2_x + PIPE_SPACING;
+              pipe0_x <= pipe1_x + PIPE_SPACING;
               gap0_c  <= 10'd120 + {2'b00, lfsr};
               scored0 <= 1'b0;
             end else begin
               pipe0_x <= pipe0_x - pipe_speed;
             end
 
+            // Pipe 1 movement/recycle.
             if (pipe1_x <= pipe_speed) begin
               pipe1_x <= pipe0_x + PIPE_SPACING;
               gap1_c  <= 10'd120 + {2'b00, lfsr[6:0], 1'b0};
               scored1 <= 1'b0;
             end else begin
               pipe1_x <= pipe1_x - pipe_speed;
-            end
-
-            if (pipe2_x <= pipe_speed) begin
-              pipe2_x <= pipe1_x + PIPE_SPACING;
-              gap2_c  <= 10'd120 + {2'b00, lfsr};
-              scored2 <= 1'b0;
-            end else begin
-              pipe2_x <= pipe2_x - pipe_speed;
             end
 
             if (!scored0 && (pipe0_x + PIPE_W <= bird_x_11)) begin
@@ -410,12 +396,6 @@ module tt_um_Floppy_LIGHT (
 
             if (!scored1 && (pipe1_x + PIPE_W <= bird_x_11)) begin
               scored1     <= 1'b1;
-              score       <= score + 4'd1;
-              color_index <= color_index + 3'd1;
-            end
-
-            if (!scored2 && (pipe2_x + PIPE_W <= bird_x_11)) begin
-              scored2     <= 1'b1;
               score       <= score + 4'd1;
               color_index <= color_index + 3'd1;
             end
