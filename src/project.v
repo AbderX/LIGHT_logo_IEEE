@@ -1,25 +1,22 @@
 /*
- * Tiny Tapeout VGA Flappy LIGHT Logo - Area Reduced Version
+ * Tiny Tapeout VGA Flappy LIGHT Logo - Placement-Reduced Version
  *
- * Area reduction:
- *   - Removed third pipe engine
- *   - Removed night background option
- *   - Removed inverted logo option
+ * Reduction target:
+ *   - Fix OpenROAD DPL/CTS placement pressure
+ *   - Remove non-essential visual/debug options
  *
  * Controls:
  *   ui_in[0] = flap / start
  *   ui_in[1] = restart
  *   ui_in[2] = pause
  *   ui_in[3] = hard mode
- *   ui_in[4] = animated logo color
- *   ui_in[5] = show hitbox
+ *   ui_in[4] = unused
+ *   ui_in[5] = unused
  *   ui_in[6] = unused
  *   ui_in[7] = unused
  */
 
 `default_nettype none
-
-`define COLOR_WHITE 3'd7
 
 module tt_um_Floppy_LIGHT (
     input  wire [7:0] ui_in,
@@ -39,11 +36,13 @@ module tt_um_Floppy_LIGHT (
   wire btn_restart = ui_in[1];
   wire cfg_pause   = ui_in[2];
   wire cfg_hard    = ui_in[3];
-  wire cfg_color   = ui_in[4];
-  wire cfg_hitbox  = ui_in[5];
 
-  // Mark unused inputs as intentionally used.
-  wire _unused_ok = &{ena, uio_in, ui_in[6], ui_in[7]};
+  // Mark unused inputs as intentionally consumed for lint cleanliness.
+  wire _unused_ok = &{ena, uio_in, ui_in[7:4]};
+
+  // No bidirectional outputs used in this reduced version.
+  assign uio_out = 8'h00;
+  assign uio_oe  = 8'h00;
 
   // --------------------------------------------------------------------------
   // VGA signals
@@ -106,7 +105,6 @@ module tt_um_Floppy_LIGHT (
   reg [3:0] score;
   reg game_over;
   reg game_started;
-  reg [2:0] color_index;
   reg [7:0] lfsr;
 
   reg flap_d;
@@ -146,9 +144,6 @@ module tt_um_Floppy_LIGHT (
   wire bound_hit = (bird_y <= 11'sd0) || (bird_bottom >= GROUND_Y);
   wire collision_now = game_started && (bound_hit || pipe0_hit || pipe1_hit);
 
-  assign uio_out = {cfg_hard, cfg_pause, collision_now, game_over, score};
-  assign uio_oe  = 8'hff;
-
   // --------------------------------------------------------------------------
   // Logo ROM
   // --------------------------------------------------------------------------
@@ -171,13 +166,6 @@ module tt_um_Floppy_LIGHT (
       .pixel(logo_pixel)
   );
 
-  wire [5:0] logo_color;
-
-  palette palette_inst (
-      .color_index(cfg_color ? color_index : `COLOR_WHITE),
-      .rrggbb(logo_color)
-  );
-
   // --------------------------------------------------------------------------
   // Drawing helpers
   // --------------------------------------------------------------------------
@@ -188,27 +176,10 @@ module tt_um_Floppy_LIGHT (
                    ((pix_y < gap1_top) || ((pix_y > gap1_bot) && (pix_y < GROUND_Y)));
 
   wire pipe_pix = pipe0_pix || pipe1_pix;
-
   wire ground_pix = (pix_y >= GROUND_Y);
 
   wire score_pix = (pix_y >= 10'd8) && (pix_y < 10'd18) &&
                    (pix_x >= 10'd8) && (pix_x < 10'd8 + score_bar_width);
-
-  wire hitbox_pix = cfg_hitbox && inside_bird &&
-                    ((pix_x == BIRD_X) || (pix_x == BIRD_X + BIRD_SIZE - 10'd1) ||
-                     (pix_y == bird_y_u) || (pix_y == bird_y_u + BIRD_SIZE - 10'd1));
-
-  wire ready_pix = !game_started && !game_over &&
-                   (pix_x >= 10'd185) && (pix_x < 10'd455) &&
-                   (pix_y >= 10'd205) && (pix_y < 10'd275);
-
-  wire gameover_pix = game_over &&
-                      (pix_x >= 10'd170) && (pix_x < 10'd470) &&
-                      (pix_y >= 10'd205) && (pix_y < 10'd275);
-
-  wire pause_pix = cfg_pause &&
-                   (pix_x >= 10'd604) && (pix_x < 10'd632) &&
-                   (pix_y >= 10'd8)   && (pix_y < 10'd36);
 
   // --------------------------------------------------------------------------
   // RGB output
@@ -224,7 +195,7 @@ module tt_um_Floppy_LIGHT (
       B <= 2'b00;
 
       if (video_active) begin
-        // Fixed daytime background.
+        // Background.
         R <= 2'b00;
         G <= 2'b01;
         B <= 2'b10;
@@ -248,30 +219,7 @@ module tt_um_Floppy_LIGHT (
         end
 
         if (inside_bird && logo_pixel) begin
-          R <= logo_color[5:4];
-          G <= logo_color[3:2];
-          B <= logo_color[1:0];
-        end
-
-        if (hitbox_pix) begin
-          R <= 2'b11;
-          G <= 2'b00;
-          B <= 2'b00;
-        end
-
-        if (ready_pix) begin
-          R <= 2'b00;
-          G <= 2'b11;
-          B <= 2'b11;
-        end
-
-        if (gameover_pix) begin
-          R <= 2'b11;
-          G <= 2'b00;
-          B <= 2'b00;
-        end
-
-        if (pause_pix) begin
+          // Fixed white LIGHT logo bird.
           R <= 2'b11;
           G <= 2'b11;
           B <= 2'b11;
@@ -306,7 +254,6 @@ module tt_um_Floppy_LIGHT (
       score        <= 4'd0;
       game_over    <= 1'b0;
       game_started <= 1'b0;
-      color_index  <= 3'd0;
       lfsr         <= 8'h5a;
     end else begin
       prev_y    <= pix_y;
@@ -337,7 +284,6 @@ module tt_um_Floppy_LIGHT (
         score        <= 4'd0;
         game_over    <= 1'b0;
         game_started <= 1'b0;
-        color_index  <= 3'd0;
         lfsr         <= 8'h5a;
 
         flap_req     <= 1'b0;
@@ -355,14 +301,12 @@ module tt_um_Floppy_LIGHT (
               bird_v       <= -7'sd9;
               bird_y       <= 11'sd199;
               flap_req     <= 1'b0;
-              color_index  <= color_index + 3'd1;
             end
           end else begin
             if (flap_req) begin
-              bird_v      <= -7'sd9;
-              bird_y      <= bird_y - 11'sd9;
-              flap_req    <= 1'b0;
-              color_index <= color_index + 3'd1;
+              bird_v   <= -7'sd9;
+              bird_y   <= bird_y - 11'sd9;
+              flap_req <= 1'b0;
             end else begin
               if (bird_v < 7'sd7) begin
                 bird_v <= bird_v + 7'sd1;
@@ -388,15 +332,13 @@ module tt_um_Floppy_LIGHT (
             end
 
             if (!scored0 && (pipe0_x + PIPE_W <= bird_x_11)) begin
-              scored0     <= 1'b1;
-              score       <= score + 4'd1;
-              color_index <= color_index + 3'd1;
+              scored0 <= 1'b1;
+              score   <= score + 4'd1;
             end
 
             if (!scored1 && (pipe1_x + PIPE_W <= bird_x_11)) begin
-              scored1     <= 1'b1;
-              score       <= score + 4'd1;
-              color_index <= color_index + 3'd1;
+              scored1 <= 1'b1;
+              score   <= score + 4'd1;
             end
 
             if (collision_now) begin
