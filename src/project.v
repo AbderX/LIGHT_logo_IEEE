@@ -3,7 +3,8 @@
  *
  * Area reduction:
  *   - Removed third pipe engine
- *   - Kept all useful controls/options
+ *   - Removed night background option
+ *   - Removed inverted logo option
  *
  * Controls:
  *   ui_in[0] = flap / start
@@ -12,7 +13,7 @@
  *   ui_in[3] = hard mode
  *   ui_in[4] = animated logo color
  *   ui_in[5] = show hitbox
- *   ui_in[6] = invert logo bitmap
+ *   ui_in[6] = unused
  *   ui_in[7] = unused
  */
 
@@ -40,9 +41,9 @@ module tt_um_Floppy_LIGHT (
   wire cfg_hard    = ui_in[3];
   wire cfg_color   = ui_in[4];
   wire cfg_hitbox  = ui_in[5];
-  wire cfg_invert  = ui_in[6];
 
-  wire _unused_ok = &{ena, uio_in, ui_in[7]};
+  // Mark unused inputs as intentionally used.
+  wire _unused_ok = &{ena, uio_in, ui_in[6], ui_in[7]};
 
   // --------------------------------------------------------------------------
   // VGA signals
@@ -162,13 +163,12 @@ module tt_um_Floppy_LIGHT (
   wire [6:0] logo_x = {bird_rel_x, 1'b0};
   wire [6:0] logo_y = {bird_rel_y, 1'b0};
 
-  wire logo_pixel_raw;
-  wire logo_pixel = logo_pixel_raw ^ cfg_invert;
+  wire logo_pixel;
 
   bitmap_rom rom1 (
       .x(logo_x),
       .y(logo_y),
-      .pixel(logo_pixel_raw)
+      .pixel(logo_pixel)
   );
 
   wire [5:0] logo_color;
@@ -188,6 +188,7 @@ module tt_um_Floppy_LIGHT (
                    ((pix_y < gap1_top) || ((pix_y > gap1_bot) && (pix_y < GROUND_Y)));
 
   wire pipe_pix = pipe0_pix || pipe1_pix;
+
   wire ground_pix = (pix_y >= GROUND_Y);
 
   wire score_pix = (pix_y >= 10'd8) && (pix_y < 10'd18) &&
@@ -223,7 +224,7 @@ module tt_um_Floppy_LIGHT (
       B <= 2'b00;
 
       if (video_active) begin
-        // Fixed background.
+        // Fixed daytime background.
         R <= 2'b00;
         G <= 2'b01;
         B <= 2'b10;
@@ -370,7 +371,6 @@ module tt_um_Floppy_LIGHT (
               bird_y <= bird_y + bird_v_11;
             end
 
-            // Pipe 0 movement/recycle.
             if (pipe0_x <= pipe_speed) begin
               pipe0_x <= pipe1_x + PIPE_SPACING;
               gap0_c  <= 10'd120 + {2'b00, lfsr};
@@ -379,7 +379,6 @@ module tt_um_Floppy_LIGHT (
               pipe0_x <= pipe0_x - pipe_speed;
             end
 
-            // Pipe 1 movement/recycle.
             if (pipe1_x <= pipe_speed) begin
               pipe1_x <= pipe0_x + PIPE_SPACING;
               gap1_c  <= 10'd120 + {2'b00, lfsr[6:0], 1'b0};
