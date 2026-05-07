@@ -10,7 +10,7 @@
  *   ui_in[4] = animated logo color
  *   ui_in[5] = show hitbox
  *   ui_in[6] = invert logo bitmap
- *   ui_in[7] = night background
+ *   ui_in[7] = unused
  */
 
 `default_nettype none
@@ -31,14 +31,13 @@ module tt_um_Floppy_LIGHT (
   // --------------------------------------------------------------------------
   // Controls
   // --------------------------------------------------------------------------
-  wire btn_flap      = ui_in[0];
-  wire btn_restart   = ui_in[1];
-  wire cfg_pause     = ui_in[2];
-  wire cfg_hard      = ui_in[3];
-  wire cfg_color     = ui_in[4];
-  wire cfg_hitbox    = ui_in[5];
-  wire cfg_invert    = ui_in[6];
-  wire cfg_night     = ui_in[7];
+  wire btn_flap    = ui_in[0];
+  wire btn_restart = ui_in[1];
+  wire cfg_pause   = ui_in[2];
+  wire cfg_hard    = ui_in[3];
+  wire cfg_color   = ui_in[4];
+  wire cfg_hitbox  = ui_in[5];
+  wire cfg_invert  = ui_in[6];
 
   // --------------------------------------------------------------------------
   // VGA signals
@@ -55,7 +54,8 @@ module tt_um_Floppy_LIGHT (
 
   assign uo_out = {hsync, B[0], G[0], R[0], vsync, B[1], G[1], R[1]};
 
-  wire _unused_ok = &{ena, uio_in};
+  // Mark unused inputs as intentionally used.
+  wire _unused_ok = &{ena, uio_in, ui_in[7]};
 
   hvsync_generator vga_sync_gen (
       .clk(clk),
@@ -127,9 +127,9 @@ module tt_um_Floppy_LIGHT (
   wire [9:0] bird_bottom = bird_y_u + BIRD_SIZE;
   wire [9:0] bird_right  = BIRD_X + BIRD_SIZE;
 
-  wire [10:0] bird_x_11      = {1'b0, BIRD_X};
-  wire [10:0] bird_right_11  = {1'b0, bird_right};
-  wire [10:0] pix_x_11       = {1'b0, pix_x};
+  wire [10:0] bird_x_11     = {1'b0, BIRD_X};
+  wire [10:0] bird_right_11 = {1'b0, bird_right};
+  wire [10:0] pix_x_11      = {1'b0, pix_x};
 
   wire signed [10:0] bird_v_11 = {{4{bird_v[6]}}, bird_v};
 
@@ -199,6 +199,7 @@ module tt_um_Floppy_LIGHT (
                    ((pix_y < gap2_top) || ((pix_y > gap2_bot) && (pix_y < GROUND_Y)));
 
   wire pipe_pix = pipe0_pix || pipe1_pix || pipe2_pix;
+
   wire ground_pix = (pix_y >= GROUND_Y);
 
   wire score_pix = (pix_y >= 10'd8) && (pix_y < 10'd18) &&
@@ -234,9 +235,10 @@ module tt_um_Floppy_LIGHT (
       B <= 2'b00;
 
       if (video_active) begin
+        // Fixed daytime background.
         R <= 2'b00;
-        G <= cfg_night ? 2'b00 : 2'b01;
-        B <= cfg_night ? 2'b01 : 2'b10;
+        G <= 2'b01;
+        B <= 2'b10;
 
         if (ground_pix) begin
           R <= 2'b10;
